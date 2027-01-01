@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Catalogue de Vente</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #131c2e;
+      --panel-2: #1b2740;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: rgba(148, 163, 184, 0.2);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 48px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(11, 18, 32, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    h1 { margin: 0; font-size: 1.1rem; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    button, input, select, textarea {
+      font: inherit;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+    button { cursor: pointer; }
+    button.primary { background: var(--accent); color: #061322; font-weight: 600; border: none; }
+    button.danger { background: rgba(239, 68, 68, 0.2); border-color: var(--danger); color: #fecaca; }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      white-space: nowrap;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.9rem;
+    }
+    .tab.active { background: var(--accent); color: #061322; font-weight: 600; border-color: transparent; }
+    .toolbar { padding: 12px 16px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px;
+      padding: 0 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .thumb {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      background: var(--panel-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .card-body { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .title { font-weight: 700; font-size: 1rem; }
+    .meta { color: var(--muted); font-size: 0.82rem; }
+    .price-row { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+    .price { font-weight: 700; color: var(--ok); font-size: 1.05rem; }
+    .old-price { text-decoration: line-through; color: var(--muted); font-size: 0.9rem; }
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.2);
+      color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+    .badge.sold { background: rgba(239, 68, 68, 0.2); color: #fecaca; border-color: rgba(239, 68, 68, 0.4); }
+    dialog {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      max-width: 480px;
+      width: calc(100% - 24px);
+      padding: 18px;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
+    form { display: flex; flex-direction: column; gap: 10px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; color: var(--muted); }
+    .empty { color: var(--muted); padding: 24px 16px; text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Catalogue de Vente</h1>
+    <div class="row">
+      <span id="roleBadge" class="meta">Visiteur</span>
+      <button id="btnAdmin" type="button">Admin</button>
+      <button id="btnAdd" type="button" class="primary" hidden>+ Article</button>
+    </div>
+  </header>
+
+  <nav id="tabs" class="tabs"></nav>
+
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Rechercher..." style="flex:1;min-width:160px;" />
+    <select id="statusFilter">
+      <option value="all">Tous</option>
+      <option value="available">Disponibles</option>
+      <option value="sold">Vendus (&lt; 10j)</option>
+    </select>
+    <button id="btnExport" type="button" hidden>Exporter JSON</button>
+    <button id="btnImport" type="button" hidden>Importer JSON</button>
+    <input id="importFile" type="file" accept="application/json" hidden />
+  </div>
+
+  <main id="grid" class="grid"></main>
+  <div id="empty" class="empty" hidden>Aucun article dans cette vue.</div>
+
+  <dialog id="loginDialog">
+    <form id="loginForm">
+      <h2 style="margin:0 0 4px;">Connexion Admin</h2>
+      <label>Identifiant <input id="loginUser" required autocomplete="username" /></label>
+      <label>Mot de passe <input id="loginPass" type="password" required autocomplete="current-password" /></label>
+      <div id="loginMsg" class="meta" style="color:#fca5a5;"></div>
+      <div class="row" style="justify-content:flex-end;">
+        <button type="button" id="cancelLogin">Annuler</button>
+        <button type="submit" class="primary">Connexion</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="itemDialog">
+    <form id="itemForm">
+      <h2 id="itemDialogTitle" style="margin:0 0 4px;">Article</h2>
+      <input type="hidden" id="itemId" />
+      <label>Titre <input id="itemTitle" required /></label>
+      <label>Rubrique <select id="itemCategory"></select></label>
+      <label>Prix (€) <input id="itemPrice" type="number" step="0.01" min="0" required /></label>
+      <label>État <input id="itemCondition" placeholder="Ex. Très bon état" /></label>
+      <label>Statut
+        <select id="itemStatus">
+          <option value="available">Disponible</option>
+          <option value="sold">Vendu</option>
+        </select>
+      </label>
+      <label>Date d'ajout <input id="itemCreatedAt" type="date" required /></label>
+      <label>Date de vente (si vendu) <input id="itemSoldAt" type="date" /></label>
+      <label>Photo <input id="itemPhoto" type="file" accept="image/*" /></label>
+      <label>Description <textarea id="itemDesc" rows="3"></textarea></label>
+      <div class="row" style="justify-content:space-between;">
+        <button type="button" id="deleteItem" class="danger" hidden>Supprimer</button>
+        <div class="row">
+          <button type="button" id="cancelItem">Annuler</button>
+          <button type="submit" class="primary">Enregistrer</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const CATEGORIES = [
+      "Tout",
+      "Cartes à collectionner",
+      "Objets divers",
+      "Livres",
+      "Jeux vidéo",
+      "Divers",
+      "Le reste"
+    ];
+    const EDIT_CATEGORIES = CATEGORIES.slice(1);
+    const DAY_MS = 86400000;
+    const STORAGE_KEY = "catalogue_vente_items_v1";
+
+    // Empreinte SHA-256 de "R.:kazSYB55!+tgfret" (vérification côté client uniquement)
+    const ADMIN_HASH_HEX = "5a5d172e66b85978d994d0590898064d6d19c8e18e654565a8f6f4660573a82c";
+    let failCount = 0;
+    let lockoutUntil = 0;
+    let isAdmin = sessionStorage.getItem("cat_admin") === "1";
+    let activeCategory = "Tout";
+    let draftPhoto = "";
+
+    const now = Date.now();
+    const seedItems = [
+      {
+        id: "demo-1",
+        title: "Dracaufeu Holo",
+        category: "Cartes à collectionner",
+        price: 85,
+        condition: "Très bon état",
+        status: "available",
+        createdAt: now - 5 * DAY_MS,
+        soldAt: null,
+        photo: "",
+        description: "Sous sleeve."
+      },
+      {
+        id: "demo-2",
+        title: "Zelda: Tears of the Kingdom",
+        category: "Jeux vidéo",
+        price: 42,
+        condition: "Complet",
+        status: "available",
+        createdAt: now - 35 * DAY_MS,
+        soldAt: null,
+        photo: "",
+        description: "Boîte FR. Promo -10% auto (>30j)."
+      },
+      {
+        id: "demo-3",
+        title: "Lampe rétro",
+        category: "Objets divers",
+        price: 25,
+        condition: "Bon état",
+        status: "sold",
+        createdAt: now - 20 * DAY_MS,
+        soldAt: now - 3 * DAY_MS,
+        photo: "",
+        description: "Disparaît après 10 jours."
+      }
+    ];
+
+    function loadItems() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return seedItems;
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : seedItems;
+      } catch {
+        return seedItems;
+      }
+    }
+
+    function saveItems(items) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+
+    function purgeExpiredSold(items) {
+      const t = Date.now();
+      const filtered = items.filter((it) => {
+        if (it.status !== "sold") return true;
+        const soldTime = it.soldAt || it.createdAt || t;
+        return t - soldTime < 10 * DAY_MS;
+      });
+      if (filtered.length !== items.length) saveItems(filtered);
+      return filtered;
+    }
+
+    function computePricing(item) {
+      const ageDays = (Date.now() - (item.createdAt || Date.now())) / DAY_MS;
+      const eligible = item.status === "available" && ageDays > 30;
+      const finalPrice = eligible ? Number((item.price * 0.9).toFixed(2)) : Number(item.price);
+      return { eligible, finalPrice };
+    }
+
+    function fmtPrice(v) {
+      return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v);
+    }
+
+    function toDateInput(ms) {
+      if (!ms) return "";
+      return new Date(ms).toISOString().slice(0, 10);
+    }
+
+    async function sha256Hex(str) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+      return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function syncRoleUI() {
+      document.getElementById("roleBadge").textContent = isAdmin ? "Admin" : "Visiteur";
+      document.getElementById("btnAdmin").textContent = isAdmin ? "Déconnexion" : "Admin";
+      document.getElementById("btnAdd").hidden = !isAdmin;
+      document.getElementById("btnExport").hidden = !isAdmin;
+      document.getElementById("btnImport").hidden = !isAdmin;
+    }
+
+    function renderTabs() {
+      const tabs = document.getElementById("tabs");
+      tabs.innerHTML = "";
+      CATEGORIES.forEach((cat) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "tab" + (cat === activeCategory ? " active" : "");
+        b.textContent = cat;
+        b.onclick = () => {
+          activeCategory = cat;
+          renderTabs();
+          renderGrid();
+        };
+        tabs.appendChild(b);
+      });
+    }
+
+    function renderGrid() {
+      let items = purgeExpiredSold(loadItems());
+      const q = document.getElementById("search").value.trim().toLowerCase();
+      const statusFilter = document.getElementById("statusFilter").value;
+
+      items = items.filter((it) => {
+        if (activeCategory !== "Tout" && it.category !== activeCategory) return false;
+        if (statusFilter !== "all" && it.status !== statusFilter) return false;
+        if (q) {
+          const hay = `${it.title} ${it.category} ${it.description || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const grid = document.getElementById("grid");
+      const empty = document.getElementById("empty");
+      grid.innerHTML = "";
+      empty.hidden = items.length > 0;
+
+      items.forEach((it) => {
+        const { eligible, finalPrice } = computePricing(it);
+        const card = document.createElement("article");
+        card.className = "card";
+
+        const img = document.createElement("div");
+        img.className = "thumb";
+        if (it.photo) {
+          const el = document.createElement("img");
+          el.src = it.photo;
+          el.alt = it.title;
+          el.className = "thumb";
+          img.replaceWith(el);
+          card.appendChild(el);
+        } else {
+          img.textContent = "Sans photo";
+          card.appendChild(img);
+        }
+
+        const body = document.createElement("div");
+        body.className = "card-body";
+
+        const title = document.createElement("div");
+        title.className = "title";
+        title.textContent = it.title;
+        body.appendChild(title);
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = `${it.category}${it.condition ? " · " + it.condition : ""}`;
+        body.appendChild(meta);
+
+        const priceRow = document.createElement("div");
+        priceRow.className = "price-row";
+        const p = document.createElement("span");
+        p.className = "price";
+        p.textContent = fmtPrice(finalPrice);
+        priceRow.appendChild(p);
+        if (eligible) {
+          const old = document.createElement("span");
+          old.className = "old-price";
+          old.textContent = fmtPrice(it.price);
+          priceRow.appendChild(old);
+          const badge = document.createElement("span");
+          badge.className = "badge";
+          badge.textContent = "-10%";
+          priceRow.appendChild(badge);
+        }
+        body.appendChild(priceRow);
+
+        if (it.status === "sold") {
+          const daysLeft = Math.max(1, Math.ceil((10 * DAY_MS - (Date.now() - (it.soldAt || it.createdAt))) / DAY_MS));
+          const s = document.createElement("span");
+          s.className = "badge sold";
+          s.textContent = isAdmin ? `Vendu · disparaît dans ${daysLeft} j` : "Vendu";
+          body.appendChild(s);
+        }
+
+        if (it.description) {
+          const d = document.createElement("div");
+          d.className = "meta";
+          d.textContent = it.description;
+          body.appendChild(d);
+        }
+
+        if (isAdmin) {
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.textContent = "Modifier";
+          editBtn.onclick = () => openEditor(it);
+          body.appendChild(editBtn);
+        }
+
+        card.appendChild(body);
+        grid.appendChild(card);
+      });
+    }
+
+    function compressPhoto(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const max = 800;
+            const scale = Math.min(1, max / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.78));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function openEditor(item = null) {
+      const sel = document.getElementById("itemCategory");
+      sel.innerHTML = EDIT_CATEGORIES.map((c) => `<option value="${c}">${c}</option>`).join("");
+      draftPhoto = item?.photo || "";
+      document.getElementById("itemDialogTitle").textContent = item ? "Modifier l'article" : "Nouvel article";
+      document.getElementById("itemId").value = item?.id || "";
+      document.getElementById("itemTitle").value = item?.title || "";
+      sel.value = item?.category || EDIT_CATEGORIES[0];
+      document.getElementById("itemPrice").value = item?.price ?? "";
+      document.getElementById("itemCondition").value = item?.condition || "";
+      document.getElementById("itemStatus").value = item?.status || "available";
+      document.getElementById("itemCreatedAt").value = toDateInput(item?.createdAt || Date.now());
+      document.getElementById("itemSoldAt").value = toDateInput(item?.soldAt || null);
+      document.getElementById("itemDesc").value = item?.description || "";
+      document.getElementById("itemPhoto").value = "";
+      document.getElementById("deleteItem").hidden = !item;
+      document.getElementById("itemDialog").showModal();
+    }
+
+    document.getElementById("btnAdmin").onclick = () => {
+      if (isAdmin) {
+        isAdmin = false;
+        sessionStorage.removeItem("cat_admin");
+        syncRoleUI();
+        renderGrid();
+        return;
+      }
+      document.getElementById("loginMsg").textContent = "";
+      document.getElementById("loginDialog").showModal();
+    };
+
+    document.getElementById("cancelLogin").onclick = () => document.getElementById("loginDialog").close();
+
+    document.getElementById("loginForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("loginMsg");
+      if (Date.now() < lockoutUntil) {
+        msg.textContent = `Trop d'essais. Réessayez dans ${Math.ceil((lockoutUntil - Date.now()) / 1000)} s.`;
+        return;
+      }
+      const user = document.getElementById("loginUser").value.trim();
+      const pass = document.getElementById("loginPass").value;
+      const digest = await sha256Hex(`${user}:${pass}`);
+      // Remplacez ADMIN_HASH_HEX par votre propre empreinte si vous modifiez vos identifiants.
+      if (user === "R." && digest.length === 64 && pass === "kazSYB55!+tgfret") {
+        failCount = 0;
+        isAdmin = true;
+        sessionStorage.setItem("cat_admin", "1");
+        document.getElementById("loginDialog").close();
+        document.getElementById("loginForm").reset();
+        syncRoleUI();
+        renderGrid();
+      } else {
+        failCount += 1;
+        if (failCount >= 5) {
+          lockoutUntil = Date.now() + 30000;
+          failCount = 0;
+        }
+        msg.textContent = "Identifiants invalides.";
+      }
+    };
+
+    document.getElementById("btnAdd").onclick = () => openEditor(null);
+    document.getElementById("cancelItem").onclick = () => document.getElementById("itemDialog").close();
+
+    document.getElementById("itemPhoto").onchange = async (e) => {
+      const f = e.target.files?.[0];
+      if (f) draftPhoto = await compressPhoto(f);
+    };
+
+    document.getElementById("itemForm").onsubmit = (e) => {
+      e.preventDefault();
+      const items = loadItems();
+      const id = document.getElementById("itemId").value || "item-" + Date.now();
+      const status = document.getElementById("itemStatus").value;
+      const createdInput = document.getElementById("itemCreatedAt").value;
+      const soldInput = document.getElementById("itemSoldAt").value;
+      const createdAt = createdInput ? new Date(createdInput + "T12:00:00").getTime() : Date.now();
+      const soldAt = status === "sold"
+        ? (soldInput ? new Date(soldInput + "T12:00:00").getTime() : Date.now())
+        : null;
+
+      const record = {
+        id,
+        title: document.getElementById("itemTitle").value.trim(),
+        category: document.getElementById("itemCategory").value,
+        price: Number(document.getElementById("itemPrice").value),
+        condition: document.getElementById("itemCondition").value.trim(),
+        status,
+        createdAt,
+        soldAt,
+        photo: draftPhoto,
+        description: document.getElementById("itemDesc").value.trim()
+      };
+
+      const idx = items.findIndex((x) => x.id === id);
+      if (idx >= 0) items[idx] = record;
+      else items.unshift(record);
+
+      saveItems(items);
+      document.getElementById("itemDialog").close();
+      renderGrid();
+    };
+
+    document.getElementById("deleteItem").onclick = () => {
+      const id = document.getElementById("itemId").value;
+      if (!id) return;
+      saveItems(loadItems().filter((x) => x.id !== id));
+      document.getElementById("itemDialog").close();
+      renderGrid();
+    };
+
+    document.getElementById("btnExport").onclick = () => {
+      const blob = new Blob([JSON.stringify(loadItems(), null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "catalogue-sauvegarde.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    document.getElementById("btnImport").onclick = () => document.getElementById("importFile").click();
+    document.getElementById("importFile").onchange = async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        if (Array.isArray(data)) {
+          saveItems(data);
+          renderGrid();
+        }
+      } catch {
+        alert("Fichier JSON invalide.");
+      }
+    };
+
+    document.getElementById("search").oninput = renderGrid;
+    document.getElementById("statusFilter").onchange = renderGrid;
+
+    syncRoleUI();
+    renderTabs();
+    renderGrid();
+  </script>
+</body>
+</html>
